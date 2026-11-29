@@ -115,6 +115,19 @@ The pictures are made by `scripts\screenshots.py`.
   or without `Ctrl`, `Alt`, `Shift` or the Windows key. Keys used twice or held by another program are pointed out.
 - Translate into ~200 languages; the text on the screen is read in any language whose Windows OCR pack is installed.
 
+## Reading manga with Yomi
+
+[**Yomi**](https://github.com/hmodymac8-droid/yomi-manga-manhwa-reader) is a manga, manhwa and manhua reader for
+Windows, also [in the browser](https://read.yomi-reader.workers.dev/). It is a separate project by its own developer.
+To translate what you read in it:
+
+1. Open a chapter in Yomi (the Windows app, or the website in your browser).
+2. In Lens, choose that window under *Translate*, or a whole screen or an area.
+3. Turn on **Manga and comics mode** (`Ctrl+Alt+J`) and start translating (`Ctrl+Alt+T`).
+
+The translations are drawn in the speech bubbles while you scroll and turn pages in Yomi as usual. Switch the mode
+off again for ordinary text.
+
 ## How it works
 
 - **Reading the screen:** Windows' own text recognition (Windows.Media.Ocr), on your PC and offline. To read another
