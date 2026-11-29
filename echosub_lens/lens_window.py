@@ -14,7 +14,8 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QFrame, QHBox
 
 from . import APP_NAME, __version__, config, languages, lens_follow, lens_ocr, lens_translate
 from .lens_about import ACCENT, AboutPage
-from .lens_menu import LANGUAGE_SETTINGS, PEEK_CHOICES, screen_label, translator_groups, translator_help
+from .lens_menu import (COMICS_CHOICES, LANGUAGE_SETTINGS, PEEK_CHOICES, screen_label, translator_groups,
+                        translator_help)
 from . import lens_shortcuts
 from .lens_shortcuts import ShortcutsPage
 from .lens_style import AppearancePage
@@ -366,6 +367,9 @@ class LensWindow(QWidget):
         layout.addWidget(self._labeled("Text on the screen is in", self.ocr_box))
         self._help(layout, "Windows reads the screen with its own text recognition, on your PC. Automatic uses "
                            "your Windows display languages.")
+        self._help(layout, "Manga and comics: an AI reader reads hand-lettered speech bubbles and vertical "
+                           "Japanese, Chinese and Korean, on this PC and offline. It is slower than the Windows "
+                           "reader, so use it for comics.")
         add = QPushButton("Add a language to read…")
         add.setObjectName("flat")
         add.setCursor(Qt.PointingHandCursor)
@@ -379,6 +383,8 @@ class LensWindow(QWidget):
     def _fill_ocr_languages(self):
         self.ocr_box.clear()
         self.ocr_box.addItem("Automatic (Windows display languages)", lens_ocr.AUTO)
+        for value, text in COMICS_CHOICES:
+            self.ocr_box.addItem(text, value)
         for tag in lens_ocr.available_languages():
             self.ocr_box.addItem(f"{languages.name(tag.split('-')[0].lower())} ({tag})", tag)
 

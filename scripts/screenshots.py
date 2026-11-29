@@ -111,6 +111,67 @@ def capture_window(app, lens):
         settle(app, 100)
 
 
+def comics():
+    """A page drawn here (nobody's comic) read and drawn by the manga and comics mode, before and after."""
+    from PySide6.QtCore import QPointF, QRectF, Qt
+    from PySide6.QtGui import QFont, QImage, QPolygonF
+
+    from echosub_lens import lens_files, lens_ocr, lens_style
+
+    page = QImage(560, 520, QImage.Format_RGB32)
+    p = QPainter(page)
+    p.setRenderHint(QPainter.Antialiasing)
+    sky = QLinearGradient(0, 0, 0, 520)
+    sky.setColorAt(0, QColor("#1E3A5F"))
+    sky.setColorAt(1, QColor("#F59E0B"))
+    p.fillRect(page.rect(), sky)
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor("#0F172A"))
+    for x, y, w in ((0, 330, 110), (100, 270, 90), (185, 360, 120), (300, 300, 80), (375, 250, 100), (470, 340, 90)):
+        p.drawRect(x, y, w, 300)
+    font = QFont("Comic Sans MS")
+    font.setBold(True)
+    for area, tail, text in ((QRectF(30, 30, 260, 150), (150, 235), "I HAD NO IDEA THE CITY LOOKED LIKE THIS!"),
+                             (QRectF(270, 190, 260, 140), (420, 385), "WAIT UNTIL YOU SEE IT AT NIGHT...")):
+        middle = area.center()
+        p.setPen(QColor("black"))
+        p.setBrush(QColor("white"))
+        p.drawPolygon(QPolygonF([QPointF(middle.x() - 15, area.bottom() - 12), QPointF(*tail),
+                                 QPointF(middle.x() + 18, area.bottom() - 12)]))
+        p.drawEllipse(area)
+        p.setPen(Qt.NoPen)
+        p.drawEllipse(area.adjusted(2, 2, -2, -2))
+        font.setPixelSize(19)
+        p.setFont(font)
+        p.setPen(QColor("black"))
+        p.drawText(area.adjusted(38, 24, -38, -24), Qt.AlignCenter | Qt.TextWordWrap, text)
+    p.save()
+    p.translate(60, 470)
+    p.rotate(-14)
+    font.setPixelSize(64)
+    p.setFont(font)
+    p.setPen(QColor("white"))
+    p.drawText(0, 0, "WHOOSH")
+    p.restore()
+    p.end()
+
+    arabic = {"city": "لم تكن لدي أي فكرة أن المدينة تبدو هكذا!", "night": "انتظر حتى تراها في الليل..."}
+
+    class Sample:
+        def translate_many(self, texts, target, progress=None):
+            return [next((ar for word, ar in arabic.items() if word in text.lower()), text) for text in texts]
+
+    blocks = lens_files.translate_page(lens_ocr.make_reader(lens_ocr.COMICS), Sample(), page, "ar")
+    after = lens_files.render(page, blocks, "ar", lens_style.merged(None))
+    both = QImage(2 * page.width() + 20, page.height(), QImage.Format_RGB32)
+    both.fill(QColor("white"))
+    p = QPainter(both)
+    p.drawImage(0, 0, page)
+    p.drawImage(page.width() + 20, 0, after)
+    p.end()
+    both.save(os.path.join(OUT, "comics.png"))
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     app = QApplication.instance() or QApplication([])
@@ -178,6 +239,7 @@ def main():
         lens.stop()
         lens.tray.hide()
         lens.overlay.close()
+    comics()
     print("Saved in", OUT)
 
 

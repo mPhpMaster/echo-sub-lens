@@ -30,7 +30,8 @@ DEFAULTS = {
     "screen": "",                # screen name ("" = the main screen)
     "area": None,                # [x, y, w, h] relative to that screen, for mode "area"
     "target_lang": None,         # None = EchoSub's caption language
-    "ocr_language": "auto",
+    "ocr_language": "auto",      # "auto", a Windows language or a manga and comics mode (lens_ocr.is_comics)
+    "ocr_before_comics": "auto",  # what "ocr_language" goes back to when the manga and comics mode ends
     "translator": "same",
     "style": None,               # how translations look: lens_style.DEFAULT_STYLE, changed in Appearance
     "capture_visible": True,     # translations show in screenshots and screen sharing (Discord, OBS)
@@ -114,6 +115,10 @@ def main():
         from . import movie
 
         return movie.cli(sys.argv[sys.argv.index("--movie-to-srt") + 1:])
+    if "--comic-to-text" in sys.argv:
+        from . import lens_comics
+
+        return lens_comics.cli(sys.argv[sys.argv.index("--comic-to-text") + 1:])
     from PySide6.QtGui import QIcon
     from PySide6.QtWidgets import QApplication
 

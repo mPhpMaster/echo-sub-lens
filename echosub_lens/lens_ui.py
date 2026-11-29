@@ -13,7 +13,7 @@ from PySide6.QtGui import QColor, QCursor, QGuiApplication, QIcon, QPainter, QPe
 from PySide6.QtWidgets import QFileDialog, QMessageBox, QSystemTrayIcon
 
 from . import (app_windows, config, downloads, hotkeys, languages, lens_capture, lens_files, lens_follow,
-               lens_shortcuts, lens_translate, translate)
+               lens_ocr, lens_shortcuts, lens_translate, translate)
 from .lens_busy import Activity, BusyIndicator
 from .lens_app import LENS_NAME, ctrl_held
 from . import lens_update
@@ -159,6 +159,7 @@ class LensApp(LensMenuMixin):
             "screen_3": lambda: self.use_screen_number(3),
             "language_next": self.next_language,
             "translator_next": self.next_translator,
+            "comics": self.toggle_comics,
             "select_mode": lambda: self.act_select.toggle(),
             "copy_all": self.overlay.copy_all,
             "text_window": lambda: self.act_text_window.toggle(),
@@ -366,9 +367,39 @@ class LensApp(LensMenuMixin):
             self.start()
 
     def set_ocr_language(self, tag):
-        self._set_and_restart(ocr_language=tag)
-        self._notify("Reading the screen in your Windows display languages" if tag == "auto"
-                     else f"Reading the screen in {tag}")
+        self._use_ocr_language(tag)
+        if lens_ocr.is_comics(tag):
+            self._notify("Manga and comics mode: on" +
+                         (", with sound effects" if tag == lens_ocr.COMICS_SOUNDS else ""))
+        else:
+            self._notify("Reading the screen in your Windows display languages" if tag == lens_ocr.AUTO
+                         else f"Reading the screen in {tag}")
+
+    def _use_ocr_language(self, tag):
+        values = {"ocr_language": tag}
+        if lens_ocr.is_comics(tag) and not lens_ocr.is_comics(self.cfg["ocr_language"]):
+            values["ocr_before_comics"] = self.cfg["ocr_language"]  # turning the mode off goes back to it
+        self._set_and_restart(**values)
+        self._sync_ocr_items()
+
+    def toggle_comics(self):
+        """The manga and comics mode on, or off: back to the language read before it."""
+        if not lens_ocr.is_comics(self.cfg["ocr_language"]):
+            self.set_ocr_language(lens_ocr.COMICS)
+            return
+        before = self.cfg["ocr_before_comics"]
+        self._use_ocr_language(lens_ocr.AUTO if not before or lens_ocr.is_comics(before) else before)
+        self._notify("Manga and comics mode: off")
+
+    def _sync_ocr_items(self):
+        """The menu's reading language and its "Manga and comics mode" as they are now."""
+        current = self.cfg["ocr_language"]
+        self.act_comics.blockSignals(True)
+        self.act_comics.setChecked(lens_ocr.is_comics(current))
+        self.act_comics.blockSignals(False)
+        for action in self.ocr_menu.actions():
+            if action.isCheckable():  # not blocked: their group follows; only a click chooses a language
+                action.setChecked(action.data() == current)
 
     def set_select_mode(self, on):
         self._set(select_mode=on)
@@ -928,7 +959,6 @@ class LensApp(LensMenuMixin):
     def reset(self, page):
         """One page of settings back as it was when Lens was installed. Returns the keys another program holds
         (the shortcuts page), else []."""
-        from . import lens_ocr
         from .lens_app import DEFAULTS
         from .lens_style import DEFAULT_STYLE
 

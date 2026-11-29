@@ -22,6 +22,7 @@ from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QImage
 
 from . import lens_capture, lens_ocr, lens_translate
+from .lens_comics import colour_around, find_room
 
 log = logging.getLogger(__name__)
 
@@ -189,8 +190,23 @@ def colors_of(pixels, box):
         return (255, 255, 255), (0, 0, 0)
     region = pixels[y0:y1, x0:x1].reshape(-1, 3)
     background = tuple(int(v) for v in np.median(region, axis=0))
+    return background, readable_on(background)
+
+
+def readable_on(background):
+    """Black or white, whichever is read better on `background`."""
     luminance = 0.299 * background[0] + 0.587 * background[1] + 0.114 * background[2]
-    return background, ((0, 0, 0) if luminance > 140 else (255, 255, 255))
+    return (0, 0, 0) if luminance > 140 else (255, 255, 255)
+
+
+def look_under(block, pixels):
+    """What is under a block: its colours and, in a comic, how much of the bubble is empty around the text."""
+    if not getattr(block, "comic", False):
+        block.background, block.foreground = colors_of(pixels, block.box)
+        return
+    block.background = colour_around(pixels, block)
+    block.foreground = readable_on(block.background)
+    find_room(pixels, block)
 
 
 class LensScanner(QObject):
@@ -376,7 +392,7 @@ class LensScanner(QObject):
             try:
                 if reader is None or (language, target) != reader_key:
                     # The language translated into is not read: what is in it stays as it is anyway
-                    reader, reader_key = lens_ocr.Reader(language, skip=(target,)), (language, target)
+                    reader, reader_key = lens_ocr.make_reader(language, skip=(target,)), (language, target)
                 started = time.monotonic()
                 blocks = self.process(reader, translator, image, target, trim_edges, self.progress.emit, blocked,
                                       typing)
@@ -392,7 +408,8 @@ class LensScanner(QObject):
         """The translated blocks of `image`; an Unsettled list when some text was still being written out."""
         report("Reading the screen…", 5)
         lines = reader.read(image)
-        if len(lines) < 2 and has_contrast(image):  # little or nothing read: try once more in black and white
+        if len(lines) < 2 and getattr(reader, "second_look", True) and has_contrast(image):
+            # Little or nothing read: try once more in black and white
             lines = max(lines, reader.read(binarized(image)), key=len)
         blocks = [b for b in lens_ocr.group_blocks(lines)
                   if lens_ocr.worth_translating(b.text) and not lens_translate.already_in(b.text, target)
@@ -408,7 +425,7 @@ class LensScanner(QObject):
         pixels = image_array(image) if blocks else None
         for block, translation in zip(blocks, translations):
             block.translation = keep_dash(block.text, translation)
-            block.background, block.foreground = colors_of(pixels, block.box)
+            look_under(block, pixels)
         result = [b for b in blocks if b.translation and b.translation.strip() != b.text.strip()]
         report(f"Done: {len(result)} translated on the screen" if result else "Done: no text to translate here",
                100)

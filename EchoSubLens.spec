@@ -19,12 +19,16 @@ for doc in ("LICENSE", "README.md", "CHANGELOG.md"):
 # PyAV's FFmpeg DLLs (av.libs) and onnxruntime's DLLs are collected by the hooks of pyinstaller-hooks-contrib.
 datas += collect_data_files("faster_whisper")
 
+# Manga and comics: the neural reader's models and settings (the Korean model is in echosub_lens/assets/ocr)
+datas += collect_data_files("rapidocr")
+
 binaries = collect_dynamic_libs("ctranslate2") + collect_dynamic_libs("onnxruntime")
 
 hiddenimports = (
     collect_submodules("winrt")  # Windows OCR
     + collect_submodules("dxcam")  # DirectX screen capture
     + collect_submodules("faster_whisper")  # Movie to subtitles: speech recognition (imported on first use)
+    + collect_submodules("rapidocr")  # Manga and comics
     + collect_submodules("av")  # PyAV: reads movies, their sound and their subtitle tracks
     + ["sentencepiece", "deep_translator", "PySide6.QtPdf", "PySide6.QtNetwork", "rapidfuzz",
        "onnxruntime", "tokenizers", "fractions", "uuid", "dataclasses"]
@@ -43,6 +47,8 @@ a = Analysis(
               "PySide6.QtMultimedia", "PySide6.QtCharts", "PySide6.QtDataVisualization"],
     noarchive=False,
 )
+# OpenCV's own video library (about 28 MB) is not used: Lens only resizes and crops pictures with OpenCV
+a.binaries = [entry for entry in a.binaries if "opencv_videoio_ffmpeg" not in entry[0].lower()]
 pyz = PYZ(a.pure)
 
 exe = EXE(

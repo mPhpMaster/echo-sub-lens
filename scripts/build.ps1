@@ -65,6 +65,9 @@ VSVersionInfo(
 )
 "@ | Set-Content -Path (Join-Path $buildDir "version_info.txt") -Encoding UTF8
 
+Write-Step "Fetching the Korean reading model (manga and comics)"
+Invoke-Checked $Python @((Join-Path $Root "scripts\fetch_ocr_models.py"))
+
 Write-Step "Running PyInstaller (takes a few minutes)"
 Invoke-Checked $Python @("-m", "PyInstaller", (Join-Path $Root "EchoSubLens.spec"), "--noconfirm",
     "--distpath", (Join-Path $Root "dist"), "--workpath", (Join-Path $buildDir "pyinstaller"))

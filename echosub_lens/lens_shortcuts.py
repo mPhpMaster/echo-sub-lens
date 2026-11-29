@@ -23,6 +23,7 @@ ACTIONS = {
     "screen_3": ("Translate screen 3", ""),
     "language_next": ("Translate into the next language", ""),
     "translator_next": ("Switch to the next translator", ""),
+    "comics": ("Manga and comics mode on / off", "Ctrl+Alt+J"),
     "select_mode": ("Select mode on / off", ""),
     "copy_all": ("Copy all translations", ""),
     "text_window": ("Translation window on / off", "Ctrl+Alt+W"),
@@ -38,10 +39,14 @@ def defaults():
 
 
 def merged(saved):
-    """Every action with its key: the user's choice where there is one ("" = no key), else the default."""
+    """Every action with its key: the user's choice where there is one ("" = no key), else the default — or
+    no key, when the user already gave that default (of an action new in this version) to another action."""
     keys = defaults()
     if isinstance(saved, dict):
-        keys.update({k: str(v) for k, v in saved.items() if k in ACTIONS})
+        chosen = {k: str(v) for k, v in saved.items() if k in ACTIONS}
+        taken = {hotkeys.parse(key) for key in chosen.values()}
+        keys = {name: "" if hotkeys.parse(key) in taken else key for name, key in keys.items()}
+        keys.update(chosen)
     return keys
 
 

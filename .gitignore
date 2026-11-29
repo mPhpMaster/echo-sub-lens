@@ -11,6 +11,7 @@ dist/
 
 # Local runtime data (created when running from source)
 models/
+echosub_lens/assets/ocr/
 logs/
 lens.json
 tests/_data/

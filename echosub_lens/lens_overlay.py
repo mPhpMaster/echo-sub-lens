@@ -7,13 +7,15 @@ mode" is on) the translations themselves take the mouse: select a word or a sent
 It shows in screenshots and screen sharing (Discord, Teams, OBS) unless the user hides it there.
 """
 import ctypes
+import math
 import sys
 
-from PySide6.QtCore import QRect, Qt
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QKeySequence, QPainter, QPen
+from PySide6.QtCore import QPointF, QRect, QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QKeySequence, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QLabel, QMenu, QWidget
 
 from . import languages, lens_style
+from .lens_comics import fit_in_bubble
 
 GWL_EXSTYLE = -20
 WS_EX_TRANSPARENT = 0x00000020
@@ -55,6 +57,21 @@ def fit_line_px(text, width, height, start_px, family=FONT_FAMILY, minimum=MIN_F
             break
         px -= 1
     return px
+
+
+def fit_words_px(text, width, height, start_px, family=FONT_FAMILY, bold=False, minimum=MIN_FONT_PX):
+    """Like fit_font_px, and no word is wider than `width` (Qt would cut it)."""
+    px = fit_font_px(text, width, height, start_px, family, bold=bold)
+    words = text.split()
+    while px > minimum:
+        metrics = QFontMetrics(_font(family, px, bold))
+        if all(metrics.horizontalAdvance(word) <= width for word in words):
+            break
+        px -= 1
+    return px
+
+
+COMIC_MIN_WIDTH = 64  # px: the least a translated bubble is wide
 
 
 def split_like(text, count):
@@ -135,6 +152,31 @@ class BlockLabel(QLabel):
             menu.exec(self.mapToGlobal(pos))
         finally:
             self.menu_open = False
+
+
+class BubbleLabel(BlockLabel):
+    """The translation of a speech bubble: only the original's letters are painted over, so the bubble keeps
+    its shape."""
+
+    def __init__(self, parent, block, rtl, style, copy_all, covers):
+        super().__init__(parent, block, rtl, style, copy_all)
+        self._covers = covers
+        background, foreground = lens_style.colors(style, block.background, block.foreground)
+        self._colour = QColor(*background, round(255 * style["opacity"]))
+        self.setWordWrap(False)
+        self.setAlignment(Qt.AlignCenter)
+        self.setStyleSheet(f"QLabel {{ background: transparent; color: {_css(foreground)}; padding: 0px; }}")
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        path = QPainterPath()
+        path.setFillRule(Qt.WindingFill)
+        for rect in self._covers:
+            path.addRoundedRect(rect, 3, 3)
+        painter.fillPath(path, self._colour)
+        painter.end()
+        super().paintEvent(event)
 
 
 def _copy(text):
@@ -227,6 +269,8 @@ class LensOverlay(QWidget):
         return key(blocks) == key(self._blocks)
 
     def _place(self, block, rtl):
+        if getattr(block, "comic", False):
+            return self._place_comic(block, self._target in languages.RTL)  # centred: no side to choose
         style, s = self.style, self._scale
         family, bold = style["font_family"], style["bold"]
         scale = style["size_scale"] / 100
@@ -258,6 +302,59 @@ class LensOverlay(QWidget):
         needed = label.heightForWidth(int(w)) if label.wordWrap() else label.sizeHint().height()
         height = max(box.h / s + pad, needed)  # rather grow than cut words off
         label.setGeometry(int(x + self._margin), int(y - pad / 2 + self._margin), int(w), int(height))
+        label.show()
+        return label
+
+    def _place_comic(self, block, rtl):
+        """A bubble: the translation in the middle of it, its lines following the bubble's shape, as large as
+        they fit and never much larger than the original's letters. Only the letters are painted over. Text on
+        a picture, or a look of the user's own, gets a plain box."""
+        style, s = self.style, self._scale
+        family, bold, box, m = style["font_family"], style["bold"], block.box, self._margin
+        start_px = max(block.line_height / s * 1.2, READABLE_PX) * style["size_scale"] / 100
+        fixed = style["size_mode"] == "fixed"
+        sizes = [int(style["font_px"])] if fixed else range(int(start_px), MIN_FONT_PX - 1, -1)
+        if block.spans and style["background"] == lens_style.AUTO:
+            room = block.room
+            centre_x, centre_y = box.x + box.w / 2 - room.x, box.y + box.h / 2 - room.y
+            for px in sizes:
+                metrics = QFontMetrics(_font(family, px, bold))
+                lines = fit_in_bubble(block.translation.split(), lambda text: metrics.horizontalAdvance(text) * s,
+                                      metrics.lineSpacing() * s, block.spans, centre_x, centre_y, 0.2 * px * s)
+                if lines is None:
+                    continue
+                wide = max(metrics.horizontalAdvance(line) for line in lines) + 8
+                tall = metrics.lineSpacing() * len(lines) + 2
+                middle = QPointF((box.x + box.w / 2) / s, (box.y + box.h / 2) / s)
+                around = QRectF(box.x / s - 2, box.y / s - 2, box.w / s + 4, box.h / s + 4).united(
+                    QRectF(middle.x() - wide / 2, middle.y() - tall / 2, wide, tall)).toAlignedRect()
+                # The middle of the label is the middle of the text
+                half_w = max(middle.x() - around.left(), around.right() + 1 - middle.x())
+                half_h = max(middle.y() - around.top(), around.bottom() + 1 - middle.y())
+                place = QRectF(middle.x() - half_w, middle.y() - half_h, 2 * half_w, 2 * half_h).toAlignedRect()
+                covers = [QRectF(line.box.x / s - place.x() - 1, line.box.y / s - place.y() - 1,
+                                 line.box.w / s + 2, line.box.h / s + 2) for line in block.lines]
+                label = BubbleLabel(self, block, rtl, style, self.copy_all, covers)
+                label.setText(directed("\n".join(lines), rtl))
+                label.setFont(_font(family, px, bold))
+                label.setGeometry(place.translated(m, m))
+                label.show()
+                return label
+        pad = max(2.0, 0.15 * block.line_height / s)
+        x, y, w, h = box.x / s - pad, box.y / s - pad, box.w / s + 2 * pad, box.h / s + 2 * pad
+        if w < COMIC_MIN_WIDTH:  # a narrow column of Japanese: wide enough for a word
+            x, w = x - (COMIC_MIN_WIDTH - w) / 2, COMIC_MIN_WIDTH
+        x = min(max(x, 0.0), max(self.width() - 2 * m - w, 0.0))
+        text = directed(block.translation, rtl)
+        px = sizes[0] if fixed else fit_words_px(text, w - 6, h - 2, start_px, family, bold)
+        label = BlockLabel(self, block, rtl, style, self.copy_all)
+        label.setText(text)
+        label.setWordWrap(True)
+        label.setAlignment(Qt.AlignCenter)
+        label.setFont(_font(family, px, bold))
+        height = max(h, label.heightForWidth(int(w)))
+        y = max(y - (height - h) / 2, 0.0)  # text too long for the box grows both ways
+        label.setGeometry(int(x + m), int(y + m), math.ceil(w), math.ceil(height))
         label.show()
         return label
 

@@ -27,6 +27,9 @@ captions for anything your PC plays), released here as a project of its own. It 
 | ![Movie to subtitles](docs/images/movie-window.png) | ![Capture part of the screen](docs/images/capture-window.png) |
 | *A movie to an .srt file: from its own subtitles, its speech or the text in its picture* | *Capture part of the screen: the original text and its translation side by side; copy, save, or search Google* |
 
+<p align="center"><img src="docs/images/comics.png" alt="A comic page before and after: the bubbles keep their shape" width="900"><br>
+<i>Manga and comics mode: each bubble is translated in its place and keeps its shape; sound effects stay.</i></p>
+
 <p align="center"><img src="docs/images/progress-note.png" alt="A note in the corner of the screen while Lens translates"><br>
 <i>Everything Lens does shows in a small note in the corner of the screen.</i></p>
 
@@ -54,6 +57,12 @@ The pictures are made by `scripts\screenshots.py`.
   wherever you move it and whatever its size. While it is minimized or behind another window, Lens waits.
 - **A lens around the mouse** (`Ctrl+Alt+M`): only the text near the pointer, in a small framed box that follows
   the mouse. Stop on a line and its translation appears about half a second later. Four sizes, bigger / smaller.
+- **Manga, manhwa, webtoons and comics** (`Ctrl+Alt+J`, or *Languages → Text on the screen is in → Manga and
+  comics*): a neural reader (PP-OCR, on this PC and offline) reads the hand-lettered bubbles Windows cannot —
+  English and other Latin letters, Japanese (vertical too), Chinese and Korean. Each bubble is translated as one
+  text and drawn inside it, following its shape; sound effects stay as drawn, or are translated too (*with sound
+  effects*). Works for everything below except movies; about 0.6 s for a full HD screen on a six-core processor
+  (more with a lot of text), so switch it off again for ordinary text.
 - **A file** (`Ctrl+Alt+F`): pictures (PNG, JPG, BMP, GIF, TIFF, WebP), PDF (scanned ones too), Word `.docx`
   (headings, tables, bold and colours kept — only the words change), text and subtitle files (`.txt`, `.srt`, `.md`,
   `.csv`; subtitle numbers and times stay). Save a translated copy; the original is never changed.

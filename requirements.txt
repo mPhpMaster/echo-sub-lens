@@ -14,6 +14,10 @@ huggingface_hub==1.31.0
 faster-whisper==1.2.1
 av==17.1.0
 requests==2.34.2
+# Manga and comics: a neural reader (PP-OCR) for hand-lettered bubbles, on the onnxruntime faster-whisper
+# brings. The Korean model comes from scripts\fetch_ocr_models.py
+rapidocr==3.10.0
+opencv-python==4.12.0.88
 # Windows' own text recognition (OCR) through WinRT
 winrt-runtime==3.2.1
 winrt-Windows.Foundation==3.2.1

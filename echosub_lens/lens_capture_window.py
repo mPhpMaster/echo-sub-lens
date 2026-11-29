@@ -68,10 +68,11 @@ def read_lines(image, language):
     """The lines of `image`, read by a Reader made and closed in the calling (worker) thread."""
     from .lens_scanner import binarized, has_contrast
 
-    reader = lens_ocr.Reader(language)
+    reader = lens_ocr.make_reader(language)
     try:
         lines = reader.read(image)
-        if len(lines) < 2 and has_contrast(image):  # little or nothing read: once more in black and white
+        if len(lines) < 2 and getattr(reader, "second_look", True) and has_contrast(image):
+            # Little or nothing read: once more in black and white
             lines = max(lines, reader.read(binarized(image)), key=len)
         return lines
     finally:
@@ -426,12 +427,12 @@ class CaptureWindow(QWidget):
                 texts = translator.translate_many([b.text for b in todo], target, progress=report)
                 if cancel.is_set():
                     return
-                from .lens_scanner import colors_of, image_array, keep_dash
+                from .lens_scanner import image_array, keep_dash, look_under
 
                 pixels = image_array(picture)
                 for block, text in zip(todo, texts):
                     block.translation = keep_dash(block.text, text) or ""
-                    block.background, block.foreground = colors_of(pixels, block.box)
+                    look_under(block, pixels)
             if not cancel.is_set():
                 signals.translated.emit(run, blocks)
         except Exception as e:

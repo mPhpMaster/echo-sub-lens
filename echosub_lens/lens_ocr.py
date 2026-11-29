@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 log = logging.getLogger(__name__)
 
 AUTO = "auto"            # the languages of the Windows user profile
+COMICS = "comics"        # not a language: the neural reader of speech bubbles (lens_comics)
+COMICS_SOUNDS = "comics-sounds"  # the same, with the sound effects drawn in the pictures
 MAX_SCALE = 2.0          # small text is read better when the picture is enlarged first
 SCALE_BELOW = 1600       # ... but only pictures narrower than this are enlarged
 
@@ -318,9 +320,26 @@ def attach_markers(lines):
     return sorted(out, key=lambda line: (line.box.y, line.box.x))
 
 
+def is_comics(language):
+    return language in (COMICS, COMICS_SOUNDS)
+
+
+def make_reader(language=AUTO, skip=()):
+    """The reader for what the user chose: the neural one for manga and comics, else Windows' (see Reader)."""
+    if is_comics(language):
+        from .lens_comics import ComicReader
+
+        return ComicReader(sounds=language == COMICS_SOUNDS)
+    return Reader(language, skip=skip) if skip else Reader(language)
+
+
 def group_blocks(lines):
     """Join lines that read as one paragraph: same size, close below each other, overlapping sideways. Each item
-    of a list ("1. …", "• …", "- …") is a block of its own."""
+    of a list ("1. …", "• …", "- …") is a block of its own. The lines of a comic are grouped by bubble."""
+    if lines and hasattr(lines[0], "vertical"):
+        from .lens_comics import group_comic
+
+        return group_comic(lines)
     pieces = sorted((part for line in attach_markers([line for line in lines if line.words])
                      for part in split_columns(line)),
                     key=lambda line: (line.box.y, line.box.x))
@@ -366,6 +385,8 @@ def worth_translating(text):
 class Reader:
     """Reads a QImage. One per worker thread; `language` is a tag from available_languages() or AUTO."""
 
+    second_look = True       # worth a second read in black and white when it found little or nothing
+
     def __init__(self, language=AUTO, skip=()):
         """`skip`: language codes ("ar") whose alphabet need not be read by an extra recognizer: text already in
         the language translated into is left as it is (and Windows' Arabic recognizer is slow)."""
@@ -373,7 +394,7 @@ class Reader:
         from winrt.windows.media.ocr import OcrEngine
 
         engine = None
-        if language != AUTO:
+        if language != AUTO and not is_comics(language):  # movies are always read by Windows
             engine = OcrEngine.try_create_from_language(Language(language))
         automatic = engine is None
         if engine is None:

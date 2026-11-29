@@ -67,6 +67,37 @@ def already_in(text, target):
     return script in expected
 
 
+def source_of(text):
+    """The language NLLB is told `text` is in, from its letters: it cannot tell by itself, and was told
+    English for everything, so Japanese or Russian came out wrong. Latin letters: English."""
+    counts = {"kana": 0, "han": 0, "hangul": 0, "cyrillic": 0, "arabic": 0, "greek": 0, "hebrew": 0, "thai": 0,
+              "devanagari": 0, "other": 0}
+    ranges = (("kana", 0x3040, 0x30FF), ("han", 0x3400, 0x9FFF), ("hangul", 0xAC00, 0xD7AF),
+              ("cyrillic", 0x400, 0x52F), ("arabic", 0x600, 0x77F), ("greek", 0x370, 0x3FF),
+              ("hebrew", 0x590, 0x5FF), ("thai", 0xE00, 0xE7F), ("devanagari", 0x900, 0x97F))
+    for ch in text:
+        if ch.isalpha():
+            code = ord(ch)
+            counts[next((name for name, low, high in ranges if low <= code <= high), "other")] += 1
+    if counts["kana"] and counts["kana"] + counts["han"] >= counts["other"]:
+        return "ja"  # Japanese mixes its own letters with Chinese characters
+    best = max(counts, key=counts.get)
+    return {"han": "zh", "hangul": "ko", "cyrillic": "ru", "arabic": "ar", "greek": "el", "hebrew": "he",
+            "thai": "th", "devanagari": "hi"}.get(best, "en") if counts[best] else "en"
+
+
+def translate_by_language(backend, texts, target):
+    """The offline translator on `texts`, the texts of each language in a pass of their own."""
+    groups = {}
+    for index, text in enumerate(texts):
+        groups.setdefault(source_of(text), []).append(index)
+    results = [None] * len(texts)
+    for source, indexes in groups.items():
+        for index, result in zip(indexes, backend.translate_many([texts[i] for i in indexes], source, target)):
+            results[index] = result
+    return results
+
+
 class LensTranslator:
     """`translate_many(texts, target)` -> translations in the same order. Thread-safe, loads lazily."""
 
@@ -129,7 +160,7 @@ class LensTranslator:
                     batch = len(todo) if getattr(backend, "device", "cpu") != "cpu" else NLLB_BATCH
                     results = []
                     for start in range(0, len(todo), batch):
-                        results += backend.translate_many(todo[start:start + batch], "auto", target)
+                        results += translate_by_language(backend, todo[start:start + batch], target)
                         progress(len(results), len(todo))
                 else:
                     results = []

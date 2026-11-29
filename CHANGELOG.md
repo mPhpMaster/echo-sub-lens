@@ -3,6 +3,18 @@
 All notable changes to EchoSub Lens are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.12.0] — 2026-11-29
+
+### Added
+- **Manga, manhwa, webtoons and comics.** Windows' text recognition does not know the hand-lettered capitals of speech bubbles: it skipped whole bubbles and read "THE STORAGE" as "THE $TCRA&E". The new **Manga and comics mode** (`Ctrl+Alt+J`, the menu, or *Languages → Text on the screen is in*) reads them with a neural reader (PP-OCR) that runs on this PC, offline: English and other Latin letters, **Japanese (vertical too, without the small reading aids)**, **Chinese** and **Korean**. The lines of a bubble become one sentence, and its capitals ordinary writing, which translators handle much better.
+- **The bubble keeps its shape.** Only the original letters are painted over, and the translation is laid out in the middle of the bubble, its lines following the bubble's outline, as large as they fit.
+- **Sound effects** drawn in the pictures (STEP, CLACK) are left as they are; *Manga and comics, with sound effects* translates them too.
+- It works for the screen, the lens around the mouse, captures, and picture and PDF files; a long webtoon page is read slice by slice. Reading a full HD screen takes about 0.6 s on a six-core processor (more with a lot of text), so it is a mode to switch on for comics; Windows' reader stays the default, and movies always use it.
+- Command line: `EchoSubLens.exe --comic-to-text page.png` writes the text of a page, a bubble on each line.
+
+### Fixed
+- **NLLB (the offline translator) is told the language of each text.** It was told English for everything, so Japanese, Chinese, Korean, Russian and others came out wrong. The language is told from the letters; text in Latin letters still counts as English.
+
 ## [1.11.1] — 2026-10-13
 
 ### Fixed

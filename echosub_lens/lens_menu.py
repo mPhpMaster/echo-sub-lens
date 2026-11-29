@@ -11,6 +11,9 @@ from .languages import QUICK_TARGETS
 PEEK_CHOICES = ((0, "Never"), (1, "Every second"), (2, "Every 2 seconds"), (5, "Every 5 seconds"),
                 (10, "Every 10 seconds"))
 LANGUAGE_SETTINGS = "ms-settings:regionlanguage"
+# In "Text on the screen is in", after Automatic: the AI reader instead of Windows'
+COMICS_CHOICES = ((lens_ocr.COMICS, "Manga and comics (AI reading)"),
+                  (lens_ocr.COMICS_SOUNDS, "Manga and comics, with sound effects"))
 
 
 ONLINE_TRANSLATORS = getattr(lens_translate, "ONLINE", {"google", "bing", "mymemory", "deepl"})
@@ -117,6 +120,8 @@ class LensMenuMixin:
         self._choice_menu(m, "Translate into", self._target_choices(), lambda: self.cfg["target_lang"] or "",
                           lambda code: self.set_target(code or None))
         self._build_language_menu(m)
+        self.act_comics = self._item(m, "Manga and comics mode", "comics", checkable=True,
+                                     checked=lens_ocr.is_comics(self.cfg["ocr_language"]))
         choices = []
         for _, keys in translator_groups():
             if choices:
@@ -210,9 +215,11 @@ class LensMenuMixin:
     def _build_language_menu(self, m):
         installed = lens_ocr.available_languages()
         choices = [(lens_ocr.AUTO, "Automatic (Windows display languages)")]
+        choices += COMICS_CHOICES
         choices += [(tag, tag) for tag in installed]
         menu = self._choice_menu(m, "Text on the screen is in", choices, lambda: self.cfg["ocr_language"],
                                  self.set_ocr_language)
+        self.ocr_menu = menu
         menu.addSeparator()
         menu.addAction("Add a language to read…", lambda: QDesktopServices.openUrl(QUrl(LANGUAGE_SETTINGS)))
 
@@ -230,6 +237,7 @@ class LensMenuMixin:
                 target.addSeparator()
                 continue
             a = QAction(text, target, checkable=True, checked=current() == value)
+            a.setData(value)
             a.triggered.connect(lambda _=False, v=value: choose(v))
             group.addAction(a)
             target.addAction(a)
