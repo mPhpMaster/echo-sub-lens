@@ -335,7 +335,8 @@ def make_reader(language=AUTO, skip=()):
 
 def group_blocks(lines):
     """Join lines that read as one paragraph: same size, close below each other, overlapping sideways. Each item
-    of a list ("1. …", "• …", "- …") is a block of its own. The lines of a comic are grouped by bubble."""
+    of a list ("1. …", "• …", "- …") is a block of its own, and so is each line of a menu or a list without bullets
+    (split_lists). The lines of a comic are grouped by bubble."""
     if lines and hasattr(lines[0], "vertical"):
         from .lens_comics import group_comic
 
@@ -360,7 +361,62 @@ def group_blocks(lines):
                 break
         else:
             blocks.append(Block([line]))
-    return blocks
+    return [part for block in blocks for part in split_lists(block)]
+
+
+# ---- lines that only stand under each other: a menu, a list without bullets ------------------
+def _reads_right_to_left(line):
+    words = [word for word, _ in line.words]
+    return sum(_right_to_left(w) for w in words) * 2 > len(words)
+
+
+def _first_word_width(line):
+    """How wide the word a line starts with is (its rightmost one when it reads right to left)."""
+    boxes = sorted((box for _, box in line.words), key=lambda box: box.x)
+    return (boxes[-1] if _reads_right_to_left(line) else boxes[0]).w
+
+
+def _same_start(a, b, rtl):
+    """Two lines that start at the same place: both left-aligned (right-aligned for right-to-left text)."""
+    tolerance = 0.6 * max(a.h, b.h, 1)
+    return abs(a.right - b.right) <= tolerance if rtl else abs(a.x - b.x) <= tolerance
+
+
+def _letter_words(line):
+    return sum(1 for word, _ in line.words if any(ch.isalnum() for ch in word))
+
+
+def hard_break(line, below, width):
+    """True when `line` ends early: the first word of the line below would have fitted at its end, so it was not
+    wrapped there but ends on its own (a menu item, an item of a list without bullets). Centred lines (subtitles)
+    and indented ones never count."""
+    a, b = line.box, below.box
+    height = max(a.h, b.h, 1)
+    if not _same_start(a, b, _reads_right_to_left(below)):
+        return False
+    space = 0.25 * height
+    return a.w + space + _first_word_width(below) <= width - 0.5 * height
+
+
+def split_lists(block):
+    """A block of lines that each stand on their own ("Games", "Item", "Magic"…) becomes one block per line, so
+    each line is translated, and shown, on its own line; a paragraph whose lines wrap stays one block."""
+    lines = block.lines
+    if len(lines) < 2:
+        return [block]
+    width = max(line.box.w for line in lines)
+    rtl = _reads_right_to_left(lines[0])
+    short_lines = (len(lines) >= 3 and all(_letter_words(line) <= 3 for line in lines)
+                   and all(_same_start(lines[0].box, line.box, rtl) for line in lines[1:]))
+    parts = [[lines[0]]]
+    for line, below in zip(lines, lines[1:]):
+        if short_lines or hard_break(line, below, width):
+            parts.append([below])
+        else:
+            parts[-1].append(below)
+    if len(parts) == 1:
+        return [block]
+    return [Block(part, background=block.background, foreground=block.foreground) for part in parts]
 
 
 def _ideographic(ch):

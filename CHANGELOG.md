@@ -3,6 +3,11 @@
 All notable changes to EchoSub Lens are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.12.1] — 2026-12-16
+
+### Fixed
+- **Lines under each other stay under each other.** A menu or a list without bullets ("Games", "Item", "Magic"…) was read as one paragraph, so its lines were translated as one sentence, side by side. Now a line that ends early (the next line's first word would have fitted after it) ends its text, and a column of short lines is a column of texts: each line is translated on its own and shown on its own line, in the translation window and over the screen. A paragraph whose lines wrap is still translated as one text.
+
 ## [1.12.0] — 2026-11-29
 
 ### Added

@@ -44,6 +44,35 @@ class GroupingTest(unittest.TestCase):
         blocks = lens_ocr.group_blocks([line("Settings", 20, 60, h=28), line("Change your password", 20, 100)])
         self.assertEqual([b.text for b in blocks], ["Settings", "Change your password"])
 
+    def test_each_line_of_a_menu_is_a_text_of_its_own(self):
+        items = ["Games", "Item", "Magic", "Outfit", "Scenarios Preset", "Scenarios Random", "Social"]
+        blocks = lens_ocr.group_blocks([line(text, 20, 100 + 19 * i) for i, text in enumerate(items)])
+        self.assertEqual([b.text for b in blocks], items)
+
+    def test_a_line_that_ends_early_ends_its_text(self):
+        blocks = lens_ocr.group_blocks([line("Open", 20, 100),
+                                        line("Close the file and all of the windows now", 20, 120)])
+        self.assertEqual([b.text for b in blocks], ["Open", "Close the file and all of the windows now"])
+
+    def test_a_paragraph_with_a_short_last_line_stays_one_text(self):
+        blocks = lens_ocr.group_blocks([line("Your account is safe with two steps and a", 20, 100),
+                                        line("strong password that only you know about", 20, 120),
+                                        line("today.", 20, 140)])
+        self.assertEqual(len(blocks), 1)
+
+    def test_a_right_to_left_menu_is_split_too(self):
+        def rtl_line(text, right, y, h=16):
+            words, x = [], right
+            for word in text.split():
+                w = len(word) * h * 0.55
+                x -= w
+                words.append((word, Box(x, y, w, h)))
+                x -= 6
+            return Line(list(reversed(words)))
+        items = ["الألعاب", "العناصر", "السحر", "الملابس", "سيناريوهات جاهزة", "سيناريوهات عشوائية"]
+        blocks = lens_ocr.group_blocks([rtl_line(text, 500, 100 + 19 * i) for i, text in enumerate(items)])
+        self.assertEqual(len(blocks), len(items))
+
     def test_far_apart_lines_are_separate(self):
         blocks = lens_ocr.group_blocks([line("First", 20, 100), line("Second", 20, 200)])
         self.assertEqual(len(blocks), 2)
